@@ -1,0 +1,14 @@
+.next
+node_modules
+pnpm-lock.yaml
+public
+
+# Vendored agent skill content, not project code.
+.agents
+.claude
+docs
+
+# Cópias byte a byte do Vibe Coding Toolkit (atualizar copiando de novo)
+eslint-rules/
+scripts/verify-quality-rules.mjs
+.superpowers/

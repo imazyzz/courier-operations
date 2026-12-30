@@ -1,0 +1,328 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated"
+}
+
+model Cidade {
+  id        String   @id @default(cuid())
+  nome      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lojas           Loja[]
+  locaisDeEntrega LocalDeEntrega[]
+  motoboys        Motoboy[]
+
+  @@map("cidades")
+}
+
+model Loja {
+  id        String   @id @default(cuid())
+  nome      String
+  cidadeId  String
+  ativa     Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  cidade             Cidade                   @relation(fields: [cidadeId], references: [id])
+  motoboys           MotoboyLoja[]
+  registrosDeEntrega RegistroDeEntrega[]
+  solicitacoes       SolicitacaoDeAlteracao[]
+  escalas            EscalaDia[]
+  funcionarios       Funcionario[]
+  escalasEmprestadas EscalaFuncionarioDia[]
+
+  @@unique([cidadeId, nome])
+  @@map("lojas")
+}
+
+model LocalDeEntrega {
+  id        String   @id @default(cuid())
+  nome      String
+  cidadeId  String
+  valor     Decimal  @db.Decimal(10, 2)
+  ativo     Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  cidade             Cidade                   @relation(fields: [cidadeId], references: [id])
+  registrosDeEntrega RegistroDeEntrega[]
+  solicitacoes       SolicitacaoDeAlteracao[]
+
+  @@map("locais_de_entrega")
+}
+
+enum StatusMotoboy {
+  ATIVO
+  INATIVO
+}
+
+model Motoboy {
+  id        String        @id @default(cuid())
+  nome      String
+  cidadeId  String
+  status    StatusMotoboy @default(ATIVO)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  cidade             Cidade                   @relation(fields: [cidadeId], references: [id])
+  lojas              MotoboyLoja[]
+  registrosDeEntrega RegistroDeEntrega[]
+  solicitacoes       SolicitacaoDeAlteracao[]
+  escalas            EscalaDia[]
+  usuario            User?
+
+  @@map("motoboys")
+}
+
+model MotoboyLoja {
+  motoboyId String
+  lojaId    String
+  createdAt DateTime @default(now())
+
+  motoboy Motoboy @relation(fields: [motoboyId], references: [id])
+  loja    Loja    @relation(fields: [lojaId], references: [id])
+
+  @@id([motoboyId, lojaId])
+  @@map("motoboy_loja")
+}
+
+model RegistroDeEntrega {
+  id                    String   @id @default(cuid())
+  motoboyId             String
+  lojaId                String
+  localEntregaId        String
+  quantidade            Int
+  valorUnitarioAplicado Decimal  @db.Decimal(10, 2)
+  valorTotalAplicado    Decimal  @db.Decimal(10, 2)
+  dataReferencia        DateTime @db.Date
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  motoboy        Motoboy                  @relation(fields: [motoboyId], references: [id])
+  loja           Loja                     @relation(fields: [lojaId], references: [id])
+  localDeEntrega LocalDeEntrega           @relation(fields: [localEntregaId], references: [id])
+  solicitacoes   SolicitacaoDeAlteracao[]
+
+  @@index([motoboyId, dataReferencia])
+  @@map("registros_de_entrega")
+}
+
+enum TipoSolicitacao {
+  CORRECAO_QUANTIDADE
+  CORRECAO_LOJA_LOCAL
+  EXCLUSAO
+  REGISTRO_ESQUECIDO
+}
+
+enum StatusSolicitacao {
+  PENDENTE
+  APROVADA
+  REJEITADA
+  CANCELADA
+}
+
+model SolicitacaoDeAlteracao {
+  id                    String            @id @default(cuid())
+  motoboyId             String
+  tipo                  TipoSolicitacao
+  registroId            String?
+  quantidadeNova        Int?
+  lojaNovaId            String?
+  localEntregaNovoId    String?
+  valorUnitarioProposto Decimal?          @db.Decimal(10, 2)
+  dataReferenciaAlvo    DateTime          @db.Date
+  motivo                String
+  status                StatusSolicitacao @default(PENDENTE)
+  respostaAdmin         String?
+  decididoPorId         String?
+  decididoEm            DateTime?
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  motoboy          Motoboy            @relation(fields: [motoboyId], references: [id])
+  registro         RegistroDeEntrega? @relation(fields: [registroId], references: [id], onDelete: SetNull)
+  lojaNova         Loja?              @relation(fields: [lojaNovaId], references: [id], onDelete: Restrict)
+  localEntregaNovo LocalDeEntrega?    @relation(fields: [localEntregaNovoId], references: [id], onDelete: Restrict)
+  decididoPor      User?              @relation(fields: [decididoPorId], references: [id])
+
+  @@map("solicitacoes_de_alteracao")
+}
+
+enum SituacaoEscala {
+  TRABALHO
+  FOLGA
+}
+
+// Escala planejada de um motoboy em um dia (spec 0010). Sem linha no dia =
+// "sem escala". "Trabalhou" é derivado no app cruzando com RegistroDeEntrega.
+model EscalaDia {
+  id             String         @id @default(cuid())
+  motoboyId      String
+  dataReferencia DateTime       @db.Date
+  situacao       SituacaoEscala
+  // Obrigatória em TRABALHO, nula em FOLGA (CHECK na migration).
+  lojaId         String?
+  definidoPorId  String
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  motoboy     Motoboy @relation(fields: [motoboyId], references: [id])
+  loja        Loja?   @relation(fields: [lojaId], references: [id], onDelete: Restrict)
+  definidoPor User    @relation(fields: [definidoPorId], references: [id])
+
+  @@unique([motoboyId, dataReferencia])
+  @@index([dataReferencia])
+  @@map("escala_dias")
+}
+
+// Funcionário de uma loja (spec 0012): só consulta a escala, a dele e a da
+// equipe da loja. Login próprio pelo papel FUNCIONARIO.
+model Funcionario {
+  id               String   @id @default(cuid())
+  nome             String
+  lojaId           String
+  ativo            Boolean  @default(true)
+  // Responsável pela escala (spec 0013): edita a escala de motoboys e
+  // funcionários de todas as lojas, sem ser admin.
+  podeEditarEscala Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  loja    Loja                   @relation(fields: [lojaId], references: [id])
+  escalas EscalaFuncionarioDia[]
+  usuario User?
+
+  @@index([lojaId])
+  @@map("funcionarios")
+}
+
+// Escala de um funcionário num dia (spec 0012): só trabalho ou folga. `lojaId`
+// só é preenchido quando trabalha em outra unidade naquele dia; nulo = loja
+// base (`Funcionario.lojaId`). FOLGA nunca tem loja (CHECK na migration).
+model EscalaFuncionarioDia {
+  id             String         @id @default(cuid())
+  funcionarioId  String
+  dataReferencia DateTime       @db.Date
+  situacao       SituacaoEscala
+  lojaId         String?
+  definidoPorId  String
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  funcionario Funcionario @relation(fields: [funcionarioId], references: [id])
+  loja        Loja?       @relation(fields: [lojaId], references: [id], onDelete: Restrict)
+  definidoPor User        @relation(fields: [definidoPorId], references: [id])
+
+  @@unique([funcionarioId, dataReferencia])
+  @@index([dataReferencia])
+  @@map("escala_funcionario_dias")
+}
+
+enum Role {
+  ADMIN
+  MOTOBOY
+  FUNCIONARIO
+}
+
+model User {
+  id                    String                   @id
+  name                  String
+  email                 String
+  emailVerified         Boolean                  @default(false)
+  image                 String?
+  createdAt             DateTime                 @default(now())
+  updatedAt             DateTime                 @updatedAt
+  role                  Role?
+  motoboyId             String?
+  motoboy               Motoboy?                 @relation(fields: [motoboyId], references: [id])
+  funcionarioId         String?
+  funcionario           Funcionario?             @relation(fields: [funcionarioId], references: [id])
+  sessions              Session[]
+  accounts              Account[]
+  solicitacoesDecididas SolicitacaoDeAlteracao[]
+  escalasDefinidas      EscalaDia[]
+  escalasDeFuncionario  EscalaFuncionarioDia[]
+
+  // Campos do plugin `admin` do Better Auth (spec 0005); não usados pela
+  // lógica do produto (sem banimento/impersonação no Courier), mas exigidos
+  // pelo schema do plugin para trocar senha/e-mail de outro usuário com
+  // segurança (`auth.api.setUserPassword`/`adminUpdateUser`).
+  banned     Boolean?
+  banReason  String?
+  banExpires DateTime?
+
+  @@unique([email])
+  @@unique([motoboyId])
+  @@unique([funcionarioId])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Campo do plugin `admin` do Better Auth (spec 0005); não usado pelo produto.
+  impersonatedBy String?
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  issuer String
+
+  @@unique([issuer, accountId], map: "account_issuer_accountId_uidx")
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// Contador do rate limit do Better Auth (`rateLimit.storage: "database"`).
+// `key` = "<ip>|<rota>"; `lastRequest` em ms desde a época (Date.now()).
+model RateLimit {
+  id          String @id
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@map("rate_limit")
+}

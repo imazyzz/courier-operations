@@ -1,0 +1,21 @@
+# Postgres local só para desenvolvimento e verificação manual (nunca produção).
+# Porta 54329 para não colidir com outro Postgres local na 5432.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: courier
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: courier
+    ports:
+      - "127.0.0.1:54329:5432"
+    volumes:
+      - courier-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U courier -d courier"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  courier-pg:
