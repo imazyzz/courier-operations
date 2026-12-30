@@ -1,103 +1,106 @@
 <h1 align="center">Courier Operations</h1>
 
 <p align="center">
-  O painel cruza a escala dos motoboys com as entregas e calcula o faturamento por período.
+  Compare scheduled shifts with recorded deliveries, spot discrepancies, and check how much each courier earned.
 </p>
 
 <p align="center">
-  <a href="#demo">Ver a demonstração</a> ·
-  <a href="#local">Rodar localmente</a> ·
-  <a href="#testes">Testar as regras</a>
+  <a href="#demo">Walk through a delivery</a> ·
+  <a href="#local">Run locally</a> ·
+  <a href="#tests">Run the tests</a>
 </p>
 
-![Painel com 52 entregas, R$ 403,00 no mês e três divergências na escala de Pedro](docs/readme/painel.png)
+![Monthly dashboard showing 52 deliveries, R$403.00 in total charges, and three schedule discrepancies for Pedro](docs/readme/painel.png)
 
-**Pedro fez duas entregas no dia de folga.** O painel mostra os R$ 14,00 no ranking e sinaliza a divergência em **Escala × Entregas**. Ao clicar no nome de Pedro, a equipe abre o histórico do período para conferir o que aconteceu. Todas as capturas usam dados fictícios.
+**Pedro made two deliveries on his scheduled day off.** The dashboard includes the R$14.00 in Pedro’s total and flags the shift under **Escala × Entregas** (schedule vs. deliveries). A dispatcher can select Pedro’s name to review his records for the period.
+
+The screenshots show the app in Brazilian Portuguese with fictional data. The walkthrough keeps the labels you’ll see on screen.
 
 <a id="demo"></a>
 
-## Da escala ao fechamento
+## From the shift schedule to the delivery total
 
-### 1. A equipe marca a folga
+### 1. Check the schedule
 
-Em 30 de dezembro, a equipe escala João para o Mercado Bom Preço e marca a folga de Pedro. Neste exemplo, Pedro troca a folga e sai para entregar antes que a equipe atualize a escala.
+On December 30, João is assigned to Mercado Bom Preço and Pedro has the day off. In this example, Pedro swaps his day off and starts making deliveries before the dispatcher updates the schedule.
 
-![Escala de quarta-feira, dia 30, com João trabalhando e Pedro de folga](docs/readme/escala.png)
+![December 30 schedule showing João assigned to a store and Pedro marked Folga, meaning day off](docs/readme/escala.png)
 
-### 2. Pedro registra duas entregas pelo celular
+### 2. Record two deliveries on a phone
 
-Pedro escolhe a loja **Courier Centro** e o destino **Bairro Jardim**. O aplicativo avisa que a escala ainda indica folga e permite registrar o trabalho.
+Pedro chooses **Courier Centro** as the store and **Bairro Jardim** as the destination. The app reminds him that he’s scheduled off. He can still record the deliveries after a shift swap.
 
 <p align="center">
-  <img src="docs/readme/registro.png" width="40%" alt="Pedro seleciona Bairro Jardim a R$ 7,00 e aumenta a quantidade para duas entregas">
-  <img src="docs/readme/resumo.png" width="40%" alt="Resumo do dia com duas entregas, R$ 14,00 e o aviso de folga">
+  <img src="docs/readme/registro.png" width="40%" alt="Pedro selects Bairro Jardim at R$7.00 per delivery and sets the quantity to two">
+  <img src="docs/readme/resumo.png" width="40%" alt="Pedro’s daily summary shows two deliveries worth R$14.00 and a day-off reminder">
 </p>
 
-<p align="center"><em>O botão mostra o total antes da confirmação. Depois, o registro aparece em Entregas de hoje.</em></p>
+<p align="center"><em>The button shows the total before Pedro confirms. The entry then appears in his daily summary.</em></p>
 
-### 3. A administração confere o valor
+### 3. Verify the amount
 
-Em **Entregas**, o filtro por Pedro mostra como o sistema chegou ao total. O registro guarda a tarifa vigente no lançamento. Se alguém corrigir a quantidade, o sistema recalcula o total com essa mesma tarifa.
+In **Entregas** (deliveries), the dispatcher filters by Pedro to see the calculation. Each entry stores the rate in effect when the courier recorded it. A quantity correction uses that original rate even if the destination’s price has since changed.
 
-| Motoboy     | Loja           | Destino       | Quantidade |  Tarifa |        Total |
-| ----------- | -------------- | ------------- | ---------: | ------: | -----------: |
-| Pedro Teste | Courier Centro | Bairro Jardim |          2 | R$ 7,00 | **R$ 14,00** |
+| Courier     | Store          | Destination   | Deliveries |   Rate |       Total |
+| ----------- | -------------- | ------------- | ---------: | -----: | ----------: |
+| Pedro Teste | Courier Centro | Bairro Jardim |          2 | R$7.00 | **R$14.00** |
 
-## O que cada perfil faz
+## Roles and permissions
 
-| Perfil        | Ações                                                                                               |
-| ------------- | --------------------------------------------------------------------------------------------------- |
-| Motoboy       | Registra entregas, consulta o histórico e acompanha solicitações de alteração.                      |
-| Funcionário   | Consulta a escala da equipe e pode editá-la quando tem permissão.                                   |
-| Administrador | Gerencia cidades, lojas e equipe, revisa solicitações e confere entregas e faturamento por período. |
+| Role          | What they can do                                                                                        |
+| ------------- | ------------------------------------------------------------------------------------------------------- |
+| Courier       | Record deliveries, review past entries, and track change requests.                                      |
+| Staff member  | View the team schedule and edit it with permission.                                                     |
+| Administrator | Manage cities, stores, and staff, review requests, and check delivery counts and amounts by date range. |
 
-## Por que o painel mostra dois tipos de divergência?
+## When does the dashboard flag a shift?
 
-Uma entrega durante a folga gera um alerta **na hora**. Já a ausência de entregas em um dia de trabalho só vira divergência **depois que o dia termina**. O sistema cruza os registros pelo identificador do motoboy e pela data de referência no [fuso de São Paulo](src/lib/data-referencia.ts).
+A delivery on a day off triggers a flag **immediately**. A scheduled shift with no recorded deliveries triggers a flag **only after the day ends**. The app matches shifts and deliveries by courier ID and business date in the [São Paulo time zone](src/lib/data-referencia.ts).
 
 ```mermaid
 flowchart TD
-    A[Escala e entregas do mesmo motoboy no dia] --> B{Houve entrega?}
-    B -->|Sim| C{Estava de folga?}
-    C -->|Sim| D[Trabalhou na folga]
-    C -->|Não| E[Trabalhou]
-    B -->|Não| F{Estava escalado?}
-    F -->|Sim| G{O dia terminou?}
-    G -->|Sim| H[Escalado sem entrega]
-    G -->|Não| I[Escalado]
-    F -->|Não| J[Folga ou sem escala]
+    A[One courier on one business date] --> B{Any deliveries?}
+    B -->|Yes| C{Scheduled day off?}
+    C -->|Yes| D[Worked on a day off]
+    C -->|No| E[Worked]
+    B -->|No| F{Scheduled to work?}
+    F -->|Yes| G{Has the day ended?}
+    G -->|Yes| H[Scheduled with no deliveries]
+    G -->|No| I[Shift still open]
+    F -->|No| J[Day off or no schedule]
     style D fill:#fff3df,stroke:#b45309,color:#78350f
     style H fill:#fff3df,stroke:#b45309,color:#78350f
 ```
 
-Os dois estados em destaque aparecem no painel. A equipe pode conferir a [regra de classificação](src/features/escala/escala.ts) e os [casos de teste](src/features/escala/escala.test.ts).
+The dashboard lists the two highlighted cases for review. See the [classification rules](src/features/escala/escala.ts) and their [unit tests](src/features/escala/escala.test.ts).
 
-## Arquitetura
+## Architecture
 
-O **Next.js** renderiza o painel administrativo e a interface móvel em **React e TypeScript**. O **Better Auth** identifica o usuário. Ao [registrar uma entrega](src/features/entregas/actions.ts), o servidor verifica o vínculo com a loja, busca a tarifa do destino e grava os valores no **PostgreSQL** via **Prisma**.
+**Next.js** renders the admin dashboard and mobile interface using **React** and **TypeScript**. **Better Auth** manages sign-in and sessions. When a courier [records a delivery](src/features/entregas/actions.ts), the server checks whether they can deliver for the store, retrieves the destination rate, and saves the quantity, rate, and total in **PostgreSQL** through **Prisma**.
 
 <a id="local"></a>
 
-## Rodar localmente
+## Run locally
 
-Use Node.js 24, pnpm e Docker com Compose. Reserve um banco local descartável para os dados de demonstração. Execute os comandos na raiz do projeto.
+Use Node.js 24, pnpm, and Docker with Compose. Run the commands from the project root and use a disposable local database for the demo.
 
-### 1. Configure o ambiente
+### 1. Configure the environment
 
-Copie [`.env.example`](.env.example) para `.env` e preencha os campos abaixo. Substitua os valores entre sinais de menor e maior por valores locais. Use uma senha alfanumérica para o PostgreSQL e gere o segredo do Better Auth com `openssl rand -hex 32`.
+Copy [`.env.example`](.env.example) to `.env`. Replace each placeholder below with a fresh local value. Use the same alphanumeric database password in all three places. Generate a Better Auth secret with `openssl rand -hex 32`.
 
 ```dotenv
-POSTGRES_PASSWORD=<senha_do_banco>
-DATABASE_URL=postgresql://courier:<senha_do_banco>@127.0.0.1:54329/courier
-DATABASE_URL_UNPOOLED=postgresql://courier:<senha_do_banco>@127.0.0.1:54329/courier
-BETTER_AUTH_SECRET=<segredo_gerado>
+POSTGRES_PASSWORD=<database_password>
+DATABASE_URL=postgresql://courier:<database_password>@127.0.0.1:54329/courier
+DATABASE_URL_UNPOOLED=postgresql://courier:<database_password>@127.0.0.1:54329/courier
+BETTER_AUTH_SECRET=<generated_secret>
 BETTER_AUTH_URL=http://localhost:3000
-DEV_SEED_PASSWORD=<senha_local_de_pelo_menos_12_caracteres>
+DEV_SEED_PASSWORD=<local_password_at_least_12_characters>
+LOG_LEVEL=info
 ```
 
-Defina `LOG_LEVEL=info` ou remova a linha vazia de `LOG_LEVEL` para usar o padrão.
+You can also remove the empty `LOG_LEVEL` line from the template to use the default.
 
-### 2. Prepare os dados e inicie o aplicativo
+### 2. Start the database, load demo data, and run the app
 
 ```bash
 pnpm install
@@ -107,20 +110,20 @@ pnpm db:seed-dev
 pnpm dev
 ```
 
-O [script de demonstração](scripts/seed-dev.ts) prepara a escala da semana e os registros fictícios. Ele aceita apenas bancos em `localhost` ou `127.0.0.1`.
+The [development seed script](scripts/seed-dev.ts) creates fictional accounts, the current week’s schedule, and sample deliveries. It accepts only database connections to `localhost` or `127.0.0.1`.
 
-### 3. Reproduza a divergência
+### 3. Reproduce the day-off alert
 
-1. Abra [o login local](http://localhost:3000/login) em duas sessões de navegador. Use a senha definida em `DEV_SEED_PASSWORD` para as duas contas.
-2. Entre com `admin@courier.test` e confira a folga de Pedro em **Escala** na data de hoje.
-3. Na outra sessão, entre com `pedro@courier.test`. Toque em **Courier Centro**, selecione **Bairro Jardim**, ajuste a quantidade para **2** e toque em **Registrar**.
-4. Atualize o **Painel** da administração e selecione **Hoje**. Procure **trabalhou na folga** ao lado do nome de Pedro. Em **Entregas**, filtre pelo motoboy para conferir os R$ 14,00.
+1. Open the [local sign-in page](http://localhost:3000/login) in two separate browser sessions. Both demo accounts use the password you set in `DEV_SEED_PASSWORD`.
+2. Sign in as `admin@courier.test`. Open **Escala** (schedule) and check that Pedro is marked **Folga** today.
+3. In the other session, sign in as `pedro@courier.test`. Tap **Courier Centro**, select **Bairro Jardim**, set the quantity to **2**, and tap **Registrar** (record).
+4. Refresh **Painel** (dashboard) in the admin session and select **Hoje** (today). Look for **trabalhou na folga** (worked on a day off) next to Pedro’s name. In **Entregas**, filter by Pedro to verify the R$14.00 total.
 
-As capturas mostram o filtro mensal. O total do mês depende da data em que você carregou os dados de exemplo.
+The screenshots use the monthly filter. Monthly totals depend on the date you loaded the sample data.
 
-<a id="testes"></a>
+<a id="tests"></a>
 
-## Verificações
+## Checks
 
-- `pnpm test` executa os testes unitários, incluindo a classificação de folgas, dias em andamento e dias encerrados.
-- `pnpm check` executa lint, verificação de tipos, testes, regras do projeto e build.
+- `pnpm test` runs the unit tests, including the rules for days off, shifts in progress, and completed days.
+- `pnpm check` runs linting, type checking, tests, project rules, and a production build.
